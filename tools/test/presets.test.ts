@@ -52,7 +52,7 @@ describe("Preset layout and meta", () => {
     it("accepts every stock preset in the repo", () => {
         const report = Validator.run(RepoRoot)
         assert.deepEqual(messages(report), [])
-        assert.equal(report.items.filter(item => item.group.startsWith("presets/")).length, 71)
+        assert.equal(report.items.filter(item => item.group.startsWith("presets/")).length, 100)
     })
     it("names device folders in lowercase with hyphens", () => {
         assert.match(messages(validate(delayAt("presets/Delay/flanger"))).join(), /folder named after their device in lowercase/)

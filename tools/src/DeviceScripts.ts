@@ -32,6 +32,10 @@ export namespace DeviceScripts {
 
     export const check = (target: DeviceTarget, code: string, filename: string): Checked<DeviceScriptInfo> => {
         const config = Configs[target]
+        // the compiler wrapper turns a load error into a Processor that throws later, so load the script on its own first
+        const loaded = tryCatch(() => new vm.Script(`(function () {\n${code}\nreturn Processor\n})()`, {filename})
+            .runInContext(vm.createContext({sampleRate: 48000, currentFrame: 0, currentTime: 0}), {timeout: TIMEOUT_MS}))
+        if (loaded.status === "failure") {return {ok: false, error: describe(loaded.error)}}
         const wrapped = tryCatch(() => ScriptCompiler.wrap(config, REGISTRY_ID, 1, code, true))
         if (wrapped.status === "failure") {return {ok: false, error: describe(wrapped.error)}}
         const context = vm.createContext({sampleRate: 48000, currentFrame: 0, currentTime: 0})
