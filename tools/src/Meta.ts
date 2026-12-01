@@ -17,9 +17,15 @@ export type Meta = {
     readonly credits?: string
 }
 
+export type PresetMeta = Meta & {
+    readonly device?: string
+    readonly folder?: string
+}
+
 const SchemaIds: Record<Group, string> = {
     scripts: "script",
-    wclaps: "wclap"
+    wclaps: "wclap",
+    presets: "preset"
 }
 
 const schemaUrl = (name: string): string => `https://assets.opendaw.studio/community/schemas/${name}.meta.json`

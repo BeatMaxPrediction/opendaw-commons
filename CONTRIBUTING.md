@@ -71,6 +71,48 @@ built bundle is attached to the check's run as `wclap-bundles` (`.wasm` for a ba
 bundle with a page). To try it before the merge, download and unzip it, add a WebCLAP device in the Studio and pick
 the file with Load Plugin, Import WebCLAP...
 
+### Presets
+
+```
+presets/<folder>/<slug>/meta.json
+presets/<folder>/<slug>/preset.odp
+dev/presets/<folder>/<slug>/meta.json
+dev/presets/<folder>/<slug>/preset.odp
+```
+
+`<folder>` is one of:
+
+1. The device in lowercase with hyphens, for example `vaporisateur`, `delay`, `dattorro-reverb` or `midi-output`.
+2. `racks` for a rack, an instrument with its effects.
+3. `audio-effect-chains` or `midi-effect-chains` for a chain of effects.
+
+`preset.odp` is the preset as the Studio saves it, with **Save for Community…** on your preset in the device browser.
+
+1. `presets/` holds presets that work with the openDAW release on opendaw.studio. The check decodes every preset,
+   requires its device, and requires that every sample and soundfont it plays is in the openDAW cloud. Presets never
+   bring samples of their own.
+2. `dev/presets/` collects presets that need a feature only the next release has. Only `meta.json` is checked, the
+   preset is tested on dev.opendaw.studio. On the day the release goes live, `npm run launch-presets` moves them all
+   into `presets/` and runs the full check. A preset keeps its id when it moves.
+
+```json
+{
+  "name": "Warm Pad",
+  "description": "A slow, warm pad with a soft filter sweep.",
+  "author": {"name": "Jane Doe", "github": "janedoe"},
+  "tags": ["pad"],
+  "license": "CC0-1.0",
+  "device": "Vaporisateur",
+  "folder": "Pads"
+}
+```
+
+1. `device` is the device key as the Studio names it, `Vaporisateur` for the `vaporisateur` folder. A rack names its
+   instrument. A chain has no `device`.
+2. `license` is `CC0-1.0` or `CC-BY-SA-4.0`. CC-BY-SA needs `credits`. A preset that plays CC-BY-SA samples says in
+   its description that songs made with it fall under CC-BY-SA.
+3. `folder` is optional and places the preset in a folder of the preset browser, `Pads` or `Keys/Pianos`.
+
 ## meta.json
 
 You only write what a human knows. The CI computes everything else (id, declared parameters, size).
@@ -101,11 +143,13 @@ items small. The validator enforces these limits per item.
 
 1. Script: 256 KB
 2. WebCLAP `source/`: 20 MB
+3. Preset: 1 MB
 
 ## License
 
 By opening a pull request you agree that your contribution is released under [CC0 1.0](LICENSE). WebCLAP source
-code may use any OSI approved license. Sounds a WebCLAP ships are always CC0.
+code may use any OSI approved license. Sounds a WebCLAP ships are always CC0. Presets are CC0 or
+[CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), as their `meta.json` says.
 
 ## Check locally
 

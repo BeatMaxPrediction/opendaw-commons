@@ -2,9 +2,10 @@ import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import {execFileSync} from "node:child_process"
-import {isAbsent, isDefined} from "@opendaw/lib-std"
-import {Item, scriptFileOf} from "./Layout.ts"
-import {Author, Meta} from "./Meta.ts"
+import {isAbsent, isDefined, Optional} from "@opendaw/lib-std"
+import {Item, PresetFolders, PresetKind, scriptFileOf} from "./Layout.ts"
+import {Author, Meta, PresetMeta} from "./Meta.ts"
+import {Presets} from "./Presets.ts"
 import {ProjectScripts} from "./ProjectScripts.ts"
 import {ItemDetails, Report} from "./Report.ts"
 import {BuiltWclap, WclapPlugin} from "./Wclaps.ts"
@@ -48,6 +49,29 @@ export type CommunityWclap = {
     readonly supersedes: ReadonlyArray<string>
 }
 
+export type CommunityPreset = {
+    readonly uuid: string
+    readonly slug: string
+    readonly name: string
+    readonly description: string
+    readonly author: Author
+    readonly tags: ReadonlyArray<string>
+    readonly license: string
+    readonly credits: string
+    readonly kind: PresetKind
+    readonly device: string
+    readonly folder: string
+    readonly hasTimeline: Optional<boolean>
+    readonly samples: ReadonlyArray<string>
+    readonly soundfonts: ReadonlyArray<string>
+    readonly downloadSize: number
+    readonly url: string
+    readonly size: number
+    readonly created: number
+    readonly modified: number
+    readonly source: string
+}
+
 export type BuildOptions = {
     readonly root: string
     readonly out: string
@@ -55,6 +79,8 @@ export type BuildOptions = {
     readonly now: Date
     readonly wclaps?: ReadonlyMap<string, BuiltWclap>
     readonly previousWclaps?: ReadonlyArray<CommunityWclap>
+    readonly assetSizes?: ReadonlyMap<string, number>
+    readonly presetsOnly?: boolean
 }
 
 // a rebuilt plugin names its older builds, the Studio offers the update to projects that still use one
@@ -65,9 +91,9 @@ const supersedesOf = (slug: string, uuid: string, previous: ReadonlyArray<Commun
     return Array.from(new Set(older)).filter(id => id !== uuid)
 }
 
-// group + slug never change after the merge, so an item keeps its uuid across updates
-export const uuidOf = (item: Item): string => {
-    const bytes = crypto.createHash("sha256").update(`opendaw-commons:${item.path}`).digest().subarray(0, 16)
+// the path never changes after the merge, so an item keeps its uuid across updates, a dev preset keeps it on launch day
+export const uuidOf = (item: Pick<Item, "path">): string => {
+    const bytes = crypto.createHash("sha256").update(`opendaw-commons:${item.path.replace(/^dev\//, "")}`).digest().subarray(0, 16)
     bytes[6] = (bytes[6] & 0x0f) | 0x80
     bytes[8] = (bytes[8] & 0x3f) | 0x80
     const hex = bytes.toString("hex")
@@ -109,11 +135,38 @@ const writeIndex = (out: string, group: string, key: string, entries: ReadonlyAr
     fs.writeFileSync(path.join(out, group, "index.json"), JSON.stringify(index, null, 2) + "\n")
 }
 
+// dev presets may use boxes this SDK does not know yet, then the Studio reads the timeline from the file itself
+const presetOf = (item: Item, group: string, options: BuildOptions): CommunityPreset => {
+    const bytes = new Uint8Array(fs.readFileSync(Presets.fileOf(item)))
+    const {name, description, author, tags, license, credits, device, folder} = readMeta(item) as PresetMeta
+    const uuid = uuidOf(item)
+    const decoded = Presets.decode(bytes)
+    const scanned = Presets.scan(bytes)
+    const {samples, soundfonts} = scanned.ok ? scanned.value : {samples: [], soundfonts: []}
+    const sizes = [...samples, ...soundfonts].map(uuid => options.assetSizes?.get(uuid) ?? 0)
+    return {
+        uuid, slug: item.slug, name, description, author, tags, license, credits: credits ?? "", kind: item.kind ?? "device",
+        device: device ?? "",
+        folder: folder ?? "", hasTimeline: decoded.ok ? decoded.value.hasTimeline : undefined,
+        samples, soundfonts, downloadSize: sizes.includes(0) ? 0 : sizes.reduce((sum, size) => sum + size, 0),
+        ...writePayload(options.out, group, uuid, "odp", bytes),
+        ...commitTimes(options.root, item),
+        source: `https://github.com/${options.repository}/tree/main/${item.path}`
+    }
+}
+
 export namespace Build {
     // the report must come from a passing Validator.run over the same root and items
     export const run = (items: ReadonlyArray<Item>, report: Report, options: BuildOptions): void => {
         const detailsOf = (item: Item): ItemDetails => report.items.find(entry => entry.path === item.path)?.details ?? {}
         const byName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name)
+        for (const dev of [false, true]) {
+            const group = dev ? PresetFolders.dev : PresetFolders.release
+            const presets = items.filter(item => item.group === "presets" && (item.dev === true) === dev)
+                .map(item => presetOf(item, group, options))
+            writeIndex(options.out, group, "presets", presets.toSorted(byName), options.now)
+        }
+        if (options.presetsOnly === true) {return}
         const scripts = items.filter(item => item.group === "scripts").flatMap((item): ReadonlyArray<CommunityScript> => {
             const file = scriptFileOf(item)
             if (!isDefined(file) || !isDefined(item.target)) {return []}
