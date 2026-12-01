@@ -19,7 +19,7 @@ import {PresetHeader} from "@opendaw/studio-adapters"
 const stock = (device: string, slug: string): Uint8Array =>
     new Uint8Array(fs.readFileSync(path.join(RepoRoot, "presets", device, slug, "preset.odp")))
 const DELAY = stock("delay", "flanger")
-const PLAYFIELD = stock("playfield", "tr-909")
+const PLAYFIELD = stock("playfield", "opendrum-909")
 
 const presetMeta = (overrides: Record<string, unknown> = {}): string => JSON.stringify({
     name: "Test Preset",
@@ -52,7 +52,7 @@ describe("Preset layout and meta", () => {
     it("accepts every stock preset in the repo", () => {
         const report = Validator.run(RepoRoot)
         assert.deepEqual(messages(report), [])
-        assert.equal(report.items.filter(item => item.group.startsWith("presets/")).length, 100)
+        assert.equal(report.items.filter(item => item.group.startsWith("presets/")).length, 98)
     })
     it("names device folders in lowercase with hyphens", () => {
         assert.match(messages(validate(delayAt("presets/Delay/flanger"))).join(), /folder named after their device in lowercase/)
